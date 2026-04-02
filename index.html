@@ -1,0 +1,1915 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Travel Journal</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,300;0,400;0,600;1,300;1,400;1,600&family=Jost:wght@300;400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"/>
+<style>
+/* ── RESET & VARS ───────────────────────────── */
+*{box-sizing:border-box;margin:0;padding:0;}
+:root{
+  --sand:#F5F0E8;--sand-d:#EAE3D5;--sand-dd:#D8CFBC;
+  --stone:#2C2A26;--stone-m:#5C5850;--stone-l:#9C9890;
+  --moss:#4A6741;--rust:#A85230;--gold:#C4922A;
+  --blue:#3A6A9C;--blue-l:#6A9AC8;
+  --border:rgba(44,42,38,.12);--border-m:rgba(44,42,38,.22);
+  --r:12px;--r-s:7px;
+  --edit-ring:2px solid rgba(74,103,65,.55);
+}
+body{font-family:'Jost',sans-serif;background:var(--sand);color:var(--stone);min-height:100vh;}
+body::before{content:'';position:fixed;inset:0;pointer-events:none;z-index:0;
+  background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='180' height='180' filter='url(%23n)' opacity='.035'/%3E%3C/svg%3E");}
+.page{max-width:900px;margin:0 auto;padding:3rem 2rem 5rem;position:relative;z-index:1;}
+
+/* ── EDIT BAR ── */
+.edit-bar{
+  display:flex;align-items:center;justify-content:space-between;
+  background:#EAF0E2;border:1px solid rgba(74,103,65,.25);
+  border-radius:var(--r-s);padding:.6rem 1rem;margin-bottom:2rem;
+  font-size:12px;color:#3A6030;font-weight:400;gap:1rem;flex-wrap:wrap;
+}
+.edit-bar strong{font-weight:600;}
+.edit-bar-btns{display:flex;gap:8px;flex-wrap:wrap;}
+.btn-sm{
+  font-family:'Jost',sans-serif;font-size:11.5px;font-weight:500;
+  padding:4px 14px;border-radius:20px;border:1px solid;cursor:pointer;
+  transition:all .15s;letter-spacing:.04em;
+}
+.btn-export{background:transparent;color:var(--blue);border-color:var(--blue);}
+.btn-export:hover{background:var(--blue);color:white;}
+.btn-import{background:transparent;color:var(--gold);border-color:var(--gold);}
+.btn-import:hover{background:var(--gold);color:white;}
+.btn-cloud{background:transparent;color:var(--moss);border-color:var(--moss);}
+.btn-cloud:hover{background:var(--moss);color:white;}
+.btn-save{background:var(--moss);color:white;border-color:var(--moss);}
+.btn-save:hover{background:#3A5530;}
+.btn-clear{background:transparent;color:var(--stone-l);border-color:var(--border-m);}
+.btn-clear:hover{color:var(--rust);border-color:var(--rust);}
+
+/* sync pill */
+.sync-pill{display:inline-flex;align-items:center;gap:5px;font-size:11px;font-weight:500;
+  padding:3px 10px;border-radius:20px;border:1px solid var(--border-m);
+  background:var(--sand-d);color:var(--stone-l);transition:all .3s;white-space:nowrap;}
+.sync-pill.ok {background:#E5F0DE;color:#3A6030;border-color:rgba(58,96,48,.2);}
+.sync-pill.err{background:#FAECE7;color:#A85230;border-color:rgba(168,82,48,.2);}
+.sync-pill.spin{background:var(--sand-d);color:var(--stone-l);}
+.sync-pill .spin-icon{display:inline-block;animation:spin .8s linear infinite;}
+@keyframes spin{to{transform:rotate(360deg)}}
+
+/* cloud modal extras */
+.setup-step{display:flex;gap:10px;padding:.7rem 0;border-bottom:1px solid var(--border);}
+.setup-step:last-child{border-bottom:none;}
+.step-num{width:22px;height:22px;border-radius:50%;background:var(--moss);color:white;
+  font-size:11px;font-weight:600;display:flex;align-items:center;justify-content:center;flex-shrink:0;margin-top:1px;}
+.step-text{font-size:12.5px;color:var(--stone-m);line-height:1.6;font-weight:300;}
+.step-text strong{font-weight:600;color:var(--stone);}
+.step-text a{color:var(--moss);}
+.step-text code{background:var(--sand-d);padding:1px 6px;border-radius:3px;font-size:11.5px;}
+.cfg-connected{padding:.6rem .9rem;border-radius:var(--r-s);font-size:12px;margin-bottom:1rem;
+  background:#E5F0DE;color:#3A6030;}
+.cfg-disconnected{padding:.6rem .9rem;border-radius:var(--r-s);font-size:12px;margin-bottom:1rem;
+  background:var(--sand-d);color:var(--stone-l);}
+
+/* ── HEADER ── */
+.header{padding-bottom:2rem;margin-bottom:2rem;border-bottom:1px solid var(--border-m);
+  display:flex;align-items:flex-end;justify-content:space-between;gap:2rem;flex-wrap:wrap;}
+.eyebrow{font-size:10.5px;font-weight:600;letter-spacing:.22em;text-transform:uppercase;
+  color:var(--stone-l);margin-bottom:.5rem;}
+.h-title{font-family:'Cormorant Garamond',serif;font-size:46px;font-weight:300;
+  font-style:italic;line-height:1.1;}
+.h-sub{font-size:13px;color:var(--stone-m);font-weight:300;margin-top:.4rem;letter-spacing:.03em;}
+.header-deco{font-family:'Cormorant Garamond',serif;font-size:72px;line-height:1;
+  opacity:.1;color:var(--stone);user-select:none;}
+
+/* ── EDITABLE ── */
+[contenteditable]{outline:none;border-radius:4px;transition:box-shadow .18s,background .18s;cursor:text;}
+[contenteditable]:hover{background:rgba(74,103,65,.07);}
+[contenteditable]:focus{box-shadow:var(--edit-ring);background:rgba(255,255,255,.7);padding:1px 4px;}
+
+/* ── MAP SECTION ── */
+.map-section{
+  border-radius:var(--r);overflow:hidden;border:1px solid var(--border-m);
+  margin-bottom:2rem;box-shadow:0 2px 20px rgba(44,42,38,.06);
+}
+#map-main{height:420px;}
+#map-sub{height:320px;}
+.leaflet-container{background:var(--sand-d);font-family:'Jost',sans-serif;}
+.leaflet-popup-content-wrapper{
+  background:#FDFAF5;border:1px solid var(--border-m);
+  border-radius:var(--r-s) !important;box-shadow:0 4px 20px rgba(44,42,38,.15);
+  font-family:'Jost',sans-serif;
+}
+.leaflet-popup-tip{background:#FDFAF5;}
+.leaflet-popup-content{margin:10px 14px;font-size:12px;}
+.leaflet-control-attribution{font-size:9px;opacity:.5;}
+.map-popup-name{font-size:13px;font-weight:500;margin-bottom:2px;color:var(--stone);}
+.map-popup-sub{font-size:11px;color:var(--stone-l);}
+
+/* ── SLICER BAR ── */
+.slicer-bar{
+  display:flex;flex-wrap:wrap;gap:1.5rem;align-items:flex-start;
+  padding:1.25rem 1.5rem;margin-bottom:2rem;
+  background:#FDFAF5;border:1px solid var(--border-m);border-radius:var(--r);
+  box-shadow:0 1px 6px rgba(44,42,38,.05);
+}
+.slicer-group{display:flex;flex-direction:column;gap:.45rem;min-width:0;}
+.slicer-label{font-size:9.5px;font-weight:600;letter-spacing:.2em;text-transform:uppercase;color:var(--stone-l);}
+.slicer-chips{display:flex;flex-wrap:wrap;gap:5px;}
+.chip{
+  font-family:'Jost',sans-serif;font-size:11.5px;font-weight:400;
+  padding:4px 12px;border-radius:20px;cursor:pointer;border:1px solid var(--border-m);
+  background:transparent;color:var(--stone-m);transition:all .15s;white-space:nowrap;
+  letter-spacing:.02em;
+}
+.chip:hover{border-color:var(--stone-m);color:var(--stone);}
+.chip.active{background:var(--stone);color:var(--sand);border-color:var(--stone);}
+.chip.all.active{background:var(--moss);border-color:var(--moss);}
+.slicer-divider{width:1px;background:var(--border-m);align-self:stretch;margin:0 .25rem;}
+
+/* ── COMPACT PLACE CARD (main page) ── */
+.place-card-compact{
+  background:#FDFAF5;border:1px solid var(--border-m);border-radius:var(--r);
+  overflow:hidden;margin-bottom:1rem;
+  box-shadow:0 2px 12px rgba(44,42,38,.05),0 1px 3px rgba(44,42,38,.07);
+  display:flex;align-items:stretch;
+  transition:box-shadow .2s,transform .15s;
+  position:relative;
+  animation:fadeUp .4s ease both;
+}
+.place-card-compact:hover{
+  box-shadow:0 4px 20px rgba(44,42,38,.1);transform:translateY(-1px);
+}
+.pcc-thumb{
+  width:110px;min-height:88px;background:var(--sand-dd);
+  overflow:hidden;flex-shrink:0;position:relative;cursor:pointer;
+}
+.pcc-thumb img{width:100%;height:100%;object-fit:cover;display:block;transition:transform .4s;}
+.pcc-thumb:hover img{transform:scale(1.05);}
+.pcc-thumb-empty{
+  width:100%;height:100%;display:flex;align-items:center;justify-content:center;
+  font-size:22px;opacity:.25;
+}
+.pcc-body{padding:.85rem 1.1rem;flex:1;min-width:0;}
+.pcc-meta{display:flex;align-items:center;gap:8px;margin-bottom:.4rem;flex-wrap:wrap;}
+.pcc-year{font-size:11px;color:var(--stone-l);font-weight:400;}
+.pcc-name{font-family:'Cormorant Garamond',serif;font-size:22px;font-weight:400;line-height:1.2;margin-bottom:.2rem;}
+.pcc-country{font-size:11.5px;color:var(--stone-m);font-weight:300;}
+.pcc-go{
+  display:inline-flex;align-items:center;gap:4px;margin-top:.5rem;
+  font-size:11px;font-weight:500;color:var(--stone-l);letter-spacing:.04em;
+  border:none;background:none;cursor:pointer;padding:0;font-family:'Jost',sans-serif;
+  transition:color .15s;
+}
+.pcc-go:hover{color:var(--moss);}
+.pcc-del{
+  position:absolute;top:8px;right:8px;width:22px;height:22px;border-radius:50%;
+  border:1px solid var(--border-m);background:transparent;cursor:pointer;font-size:12px;
+  color:var(--stone-l);display:flex;align-items:center;justify-content:center;
+  transition:all .15s;opacity:0;pointer-events:none;
+}
+.place-card-compact:hover .pcc-del{opacity:1;pointer-events:auto;}
+.pcc-del:hover{background:var(--rust);color:white;border-color:var(--rust);}
+
+/* ── STATUS BADGE ── */
+.status-badge{
+  font-size:10px;font-weight:600;letter-spacing:.14em;text-transform:uppercase;
+  padding:3px 10px;border-radius:20px;cursor:pointer;transition:background .2s;
+  border:1px solid transparent;
+}
+.status-done   {background:#E5F0DE;color:#3A6030;border-color:rgba(58,96,48,.15);}
+.status-planned{background:#DFF0F6;color:#1A5A78;border-color:rgba(26,90,120,.15);}
+.status-done:hover   {background:#D2E8C8;}
+.status-planned:hover{background:#CCE8F2;}
+
+/* ── FULL PLACE CARD (sub-page) ── */
+.place-card-full{
+  background:#FDFAF5;border:1px solid var(--border-m);border-radius:var(--r);
+  overflow:hidden;margin-bottom:1.75rem;
+  box-shadow:0 2px 20px rgba(44,42,38,.06),0 1px 4px rgba(44,42,38,.08);
+  animation:fadeUp .4s ease both;
+  position:relative;
+}
+@keyframes fadeUp{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:none}}
+
+/* Card header */
+.card-header{
+  padding:1.5rem 2rem 1.25rem;border-bottom:1px solid var(--border);
+  display:flex;justify-content:space-between;align-items:flex-start;gap:1rem;flex-wrap:wrap;
+}
+.card-del-btn{
+  position:absolute;top:14px;right:14px;width:26px;height:26px;border-radius:50%;
+  border:1px solid var(--border-m);background:transparent;cursor:pointer;font-size:13px;
+  color:var(--stone-l);display:flex;align-items:center;justify-content:center;
+  transition:all .15s;opacity:0;pointer-events:none;
+}
+.place-card-full:hover .card-del-btn{opacity:1;pointer-events:auto;}
+.card-del-btn:hover{background:var(--rust);color:white;border-color:var(--rust);}
+.meta-row{display:flex;align-items:center;gap:10px;margin-bottom:.5rem;flex-wrap:wrap;}
+.trip-date{font-size:11.5px;color:var(--stone-l);font-weight:400;letter-spacing:.04em;}
+.trip-name{font-family:'Cormorant Garamond',serif;font-size:30px;font-weight:400;line-height:1.2;margin-bottom:.25rem;}
+.trip-country{font-size:13px;color:var(--stone-m);font-weight:300;}
+
+/* section label */
+.slabel{font-size:10px;font-weight:600;letter-spacing:.18em;text-transform:uppercase;
+  color:var(--stone-l);padding:1.1rem 2rem .65rem;}
+
+/* ── HERO IMAGE ── */
+.hero-block{border-bottom:1px solid var(--border);}
+.hero-upload-area{
+  position:relative;width:100%;height:360px;overflow:hidden;
+  background:var(--sand-d);cursor:pointer;
+  display:flex;align-items:center;justify-content:center;
+  transition:background .2s;
+}
+.hero-upload-area:hover{background:var(--sand-dd);}
+.hero-upload-area img{width:100%;height:100%;object-fit:cover;display:block;transition:transform .4s;}
+.hero-upload-area:hover img{transform:scale(1.02);}
+.hero-upload-overlay{
+  position:absolute;inset:0;display:flex;flex-direction:column;
+  align-items:center;justify-content:center;gap:10px;
+  background:rgba(232,224,210,.82);opacity:0;transition:opacity .2s;
+  font-family:'Jost',sans-serif;
+}
+.hero-upload-area:hover .hero-upload-overlay{opacity:1;}
+.hero-upload-area.empty .hero-upload-overlay{opacity:1;background:transparent;}
+.hero-upload-overlay .up-icon{font-size:36px;opacity:.5;}
+.hero-upload-overlay .up-text{font-size:13px;color:var(--stone-m);font-weight:400;}
+.hero-upload-overlay .up-hint{font-size:11px;color:var(--stone-l);font-weight:300;}
+
+.hero-del-btn{
+  position:absolute;top:10px;right:10px;width:26px;height:26px;border-radius:50%;
+  background:rgba(44,42,38,.5);border:none;color:white;font-size:12px;
+  cursor:pointer;display:flex;align-items:center;justify-content:center;
+  opacity:0;transition:opacity .15s;z-index:5;
+}
+.hero-upload-area:hover .hero-del-btn{opacity:1;}
+.hero-del-btn:hover{background:var(--rust);}
+
+/* ── MASONRY GALLERY ── */
+.gallery-section{padding:0 2rem 1.75rem;border-bottom:1px solid var(--border);}
+.masonry-grid{
+  display:grid;
+  grid-template-columns:repeat(auto-fill,minmax(150px,1fr));
+  grid-auto-rows:130px;
+  gap:8px;
+  margin-top:.75rem;
+}
+.masonry-photo{
+  border-radius:var(--r-s);overflow:hidden;position:relative;
+  cursor:pointer;background:var(--sand-dd);
+  transition:box-shadow .2s;
+}
+.masonry-photo:hover{box-shadow:0 4px 16px rgba(44,42,38,.15);}
+.masonry-photo img{width:100%;height:100%;object-fit:cover;display:block;transition:transform .35s;}
+.masonry-photo:hover img{transform:scale(1.06);}
+.masonry-photo.portrait{grid-row:span 2;}
+.masonry-photo .photo-overlay{
+  position:absolute;inset:0;
+  background:linear-gradient(to top,rgba(44,42,38,.65) 0%,transparent 55%);
+  opacity:0;transition:opacity .25s;
+  display:flex;align-items:flex-end;padding:8px 10px;
+}
+.masonry-photo:hover .photo-overlay{opacity:1;}
+.photo-overlay-caption{font-size:11px;color:rgba(255,255,255,.9);font-weight:400;line-height:1.3;flex:1;}
+.photo-del-mini{
+  width:20px;height:20px;border-radius:50%;background:rgba(44,42,38,.6);border:none;
+  color:white;font-size:11px;cursor:pointer;display:flex;align-items:center;justify-content:center;
+  flex-shrink:0;margin-left:6px;transition:background .15s;
+}
+.photo-del-mini:hover{background:var(--rust);}
+.add-photo-tile{
+  border-radius:var(--r-s);border:1.5px dashed var(--border-m);background:transparent;
+  display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;
+  cursor:pointer;color:var(--stone-l);font-size:12px;font-family:'Jost',sans-serif;
+  transition:all .15s;min-height:130px;
+}
+.add-photo-tile:hover{color:var(--moss);border-color:var(--moss);background:rgba(74,103,65,.05);}
+.add-photo-tile .aph-icon{font-size:22px;opacity:.5;}
+
+/* ── NOTES ── */
+.notes-section{padding:0 2rem 1.75rem;border-bottom:1px solid var(--border);}
+.place-notes{
+  font-size:13px;color:var(--stone-m);font-weight:300;line-height:1.8;
+  min-height:60px;margin-top:.75rem;border-radius:4px;padding:6px 8px;
+}
+.place-notes:empty::before{content:attr(data-ph);color:var(--stone-l);font-style:italic;}
+
+/* ── HIGHLIGHTS / PILLS ── */
+.highlights-section{padding:.75rem 2rem 1.75rem;}
+.pills-row{display:flex;gap:7px;flex-wrap:wrap;margin-top:.6rem;align-items:center;}
+.pill{
+  display:flex;align-items:center;gap:6px;padding:5px 12px 5px 9px;
+  border-radius:20px;border:1px solid var(--border-m);background:#F5F0E8;
+  font-size:12px;color:var(--stone-m);white-space:nowrap;font-weight:400;
+  transition:all .15s;position:relative;cursor:default;
+}
+.pill:hover{background:var(--sand-d);}
+.pill-dot{width:6px;height:6px;border-radius:50%;flex-shrink:0;}
+.pill-del{margin-left:3px;border:none;background:none;cursor:pointer;font-size:11px;
+  color:var(--stone-l);padding:0 0 0 2px;line-height:1;transition:color .12s;}
+.pill-del:hover{color:var(--rust);}
+.add-pill-btn{
+  display:flex;align-items:center;gap:5px;padding:5px 10px;border-radius:20px;
+  border:1px dashed var(--border-m);background:transparent;
+  color:var(--stone-l);font-size:12px;font-family:'Jost',sans-serif;cursor:pointer;
+  transition:all .15s;
+}
+.add-pill-btn:hover{color:var(--moss);border-color:var(--moss);}
+
+/* ── ADD PLACE BUTTON ── */
+.add-place-btn{
+  display:flex;align-items:center;justify-content:center;gap:9px;width:100%;
+  padding:1.2rem;border:1.5px dashed var(--border-m);border-radius:var(--r);
+  background:transparent;color:var(--stone-l);font-size:13px;
+  font-family:'Jost',sans-serif;cursor:pointer;transition:all .18s;
+  letter-spacing:.04em;margin-bottom:2.5rem;
+}
+.add-place-btn:hover{color:var(--stone-m);border-color:var(--stone-m);background:rgba(44,42,38,.03);}
+.add-icon{width:22px;height:22px;border-radius:50%;border:1.5px solid currentColor;
+  display:flex;align-items:center;justify-content:center;font-size:15px;}
+
+/* ── BACK BUTTON (sub-page) ── */
+.back-btn{
+  display:inline-flex;align-items:center;gap:8px;font-size:12px;font-weight:500;
+  letter-spacing:.06em;color:var(--stone-m);cursor:pointer;border:none;
+  background:transparent;padding:0;margin-bottom:1.75rem;
+  font-family:'Jost',sans-serif;transition:color .15s;
+}
+.back-btn:hover{color:var(--stone);}
+.sub-header{margin-bottom:2rem;}
+.sub-eyebrow{font-size:10px;font-weight:600;letter-spacing:.22em;text-transform:uppercase;
+  color:var(--stone-l);margin-bottom:.4rem;}
+.sub-title{font-family:'Cormorant Garamond',serif;font-size:42px;font-weight:300;
+  font-style:italic;line-height:1.1;}
+.sub-count{font-size:12px;color:var(--stone-l);font-weight:300;margin-top:.3rem;}
+
+/* ── NO RESULTS ── */
+.no-results{
+  text-align:center;padding:3rem 1rem;color:var(--stone-l);
+  font-style:italic;font-size:18px;display:none;
+  font-family:'Cormorant Garamond',serif;
+}
+
+/* ── FOOTER ── */
+.footer{text-align:center;font-family:'Cormorant Garamond',serif;font-style:italic;
+  font-size:14px;color:var(--stone-l);padding-bottom:1rem;}
+
+/* ── MODAL ── */
+.modal-overlay{
+  position:fixed;inset:0;background:rgba(44,42,38,.45);z-index:100;
+  display:none;align-items:center;justify-content:center;padding:1.5rem;
+}
+.modal-overlay.open{display:flex;}
+.modal{
+  background:#FDFAF5;border-radius:var(--r);padding:2rem;max-width:520px;width:100%;
+  border:1px solid var(--border-m);box-shadow:0 12px 48px rgba(44,42,38,.18);
+  max-height:90vh;overflow-y:auto;
+}
+.modal h3{font-family:'Cormorant Garamond',serif;font-size:24px;font-weight:400;
+  font-style:italic;margin-bottom:1.5rem;color:var(--stone);}
+.form-row{margin-bottom:1rem;}
+.form-row label{display:block;font-size:11px;font-weight:600;letter-spacing:.12em;
+  text-transform:uppercase;color:var(--stone-l);margin-bottom:.4rem;}
+.form-row input,.form-row select,.form-row textarea{
+  width:100%;font-family:'Jost',sans-serif;font-size:13px;color:var(--stone);
+  background:var(--sand);border:1px solid var(--border-m);border-radius:var(--r-s);
+  padding:8px 12px;outline:none;transition:border-color .15s;
+}
+.form-row input:focus,.form-row select:focus,.form-row textarea:focus{border-color:var(--moss);}
+.form-row textarea{resize:vertical;min-height:60px;}
+.modal-btns{display:flex;gap:10px;justify-content:flex-end;margin-top:1.5rem;}
+.btn-primary{font-family:'Jost',sans-serif;font-size:12.5px;font-weight:600;
+  padding:7px 20px;border-radius:20px;border:none;background:var(--moss);
+  color:white;cursor:pointer;transition:background .15s;letter-spacing:.04em;}
+.btn-primary:hover{background:#3A5530;}
+.btn-cancel{font-family:'Jost',sans-serif;font-size:12.5px;font-weight:500;
+  padding:7px 18px;border-radius:20px;border:1px solid var(--border-m);
+  background:transparent;color:var(--stone-m);cursor:pointer;transition:all .15s;}
+.btn-cancel:hover{border-color:var(--stone-m);}
+.color-swatches{display:flex;gap:6px;flex-wrap:wrap;margin-top:5px;}
+.swatch{width:22px;height:22px;border-radius:50%;cursor:pointer;border:2px solid transparent;transition:transform .12s,border-color .12s;}
+.swatch:hover{transform:scale(1.15);}
+.swatch.active{border-color:var(--stone);}
+
+/* ── LIGHTBOX ── */
+.lightbox-overlay{
+  position:fixed;inset:0;background:rgba(20,18,15,.9);z-index:300;
+  display:none;align-items:center;justify-content:center;padding:1.5rem;
+  flex-direction:column;gap:1rem;
+}
+.lightbox-overlay.open{display:flex;}
+.lightbox-img{max-width:100%;max-height:75vh;border-radius:var(--r-s);object-fit:contain;}
+.lightbox-bar{
+  display:flex;align-items:center;gap:1rem;min-width:200px;max-width:700px;width:100%;
+}
+.lightbox-caption-input{
+  flex:1;font-family:'Jost',sans-serif;font-size:12px;color:rgba(255,255,255,.8);
+  background:rgba(255,255,255,.1);border:1px solid rgba(255,255,255,.2);
+  border-radius:var(--r-s);padding:6px 10px;outline:none;
+}
+.lightbox-caption-input:focus{border-color:rgba(255,255,255,.5);}
+.lightbox-close{
+  position:fixed;top:1.5rem;right:1.5rem;width:36px;height:36px;border-radius:50%;
+  background:rgba(255,255,255,.15);border:none;color:white;font-size:18px;cursor:pointer;
+  display:flex;align-items:center;justify-content:center;transition:background .15s;
+}
+.lightbox-close:hover{background:rgba(255,255,255,.3);}
+.lightbox-del{
+  flex-shrink:0;font-family:'Jost',sans-serif;font-size:11.5px;font-weight:500;
+  padding:5px 14px;border-radius:20px;border:1px solid rgba(168,82,48,.6);
+  background:transparent;color:rgba(255,120,80,.9);cursor:pointer;transition:all .15s;
+}
+.lightbox-del:hover{background:var(--rust);color:white;border-color:var(--rust);}
+
+/* ── TOAST ── */
+.toast{
+  position:fixed;bottom:2rem;right:2rem;z-index:400;
+  background:var(--stone);color:white;border-radius:var(--r-s);
+  padding:.65rem 1.2rem;font-size:12.5px;font-weight:400;
+  box-shadow:0 4px 20px rgba(0,0,0,.25);
+  transform:translateY(10px);opacity:0;transition:all .25s;pointer-events:none;
+}
+.toast.show{transform:none;opacity:1;}
+.file-input{display:none;}
+
+/* ── RESPONSIVE ── */
+@media(max-width:600px){
+  .page{padding:1.5rem 1rem 4rem;}
+  .h-title{font-size:32px;}
+  .sub-title{font-size:30px;}
+  .header-deco{display:none;}
+  #map-main{height:280px;}
+  #map-sub{height:240px;}
+  .hero-upload-area{height:240px;}
+  .card-header{padding:1.25rem 1.25rem 1rem;}
+  .slabel,.gallery-section,.notes-section,.highlights-section{padding-left:1.25rem;padding-right:1.25rem;}
+  .masonry-grid{grid-template-columns:repeat(auto-fill,minmax(120px,1fr));grid-auto-rows:110px;}
+  .pcc-thumb{width:80px;}
+}
+</style>
+</head>
+<body>
+
+<!-- TOAST -->
+<div class="toast" id="toast"></div>
+
+<!-- LIGHTBOX -->
+<div class="lightbox-overlay" id="lightbox">
+  <button class="lightbox-close" onclick="closeLightbox()">✕</button>
+  <img class="lightbox-img" id="lightbox-img" src="" alt="">
+  <div class="lightbox-bar">
+    <input class="lightbox-caption-input" id="lightbox-caption" placeholder="Add a caption…" type="text">
+    <button class="lightbox-del" id="lightbox-del-btn">Delete</button>
+  </div>
+</div>
+
+<!-- ADD PLACE MODAL -->
+<div class="modal-overlay" id="placeModal">
+  <div class="modal">
+    <h3>Add a new place</h3>
+    <div class="form-row">
+      <label>Place name · 地点名称</label>
+      <input type="text" id="m-name" placeholder="e.g. Kyoto">
+    </div>
+    <div class="form-row">
+      <label>Country · 国家</label>
+      <input type="text" id="m-country" placeholder="e.g. Japan">
+    </div>
+    <div class="form-row" style="display:flex;gap:10px;">
+      <div style="flex:1">
+        <label>Latitude · 纬度</label>
+        <input type="number" id="m-lat" placeholder="35.0116" step="0.0001">
+      </div>
+      <div style="flex:1">
+        <label>Longitude · 经度</label>
+        <input type="number" id="m-lng" placeholder="135.7681" step="0.0001">
+      </div>
+    </div>
+    <div class="form-row" style="display:flex;gap:10px;">
+      <div style="flex:1">
+        <label>Year · 年份</label>
+        <input type="number" id="m-year" placeholder="2024" min="1900" max="2100">
+      </div>
+      <div style="flex:1">
+        <label>Status · 状态</label>
+        <select id="m-status">
+          <option value="done">Done · 已去过</option>
+          <option value="planned">Planned · 计划中</option>
+        </select>
+      </div>
+    </div>
+    <p style="font-size:11px;color:var(--stone-l);margin-bottom:1rem;line-height:1.6;">
+      💡 在 <a href="https://maps.google.com" target="_blank" style="color:var(--moss);">Google Maps</a> 上右键点击任意地点，即可复制坐标（纬度,经度）
+    </p>
+    <div class="modal-btns">
+      <button class="btn-cancel" onclick="closePlaceModal()">Cancel</button>
+      <button class="btn-primary" onclick="createPlace()">Add place →</button>
+    </div>
+  </div>
+</div>
+
+<!-- ADD HIGHLIGHT MODAL -->
+<div class="modal-overlay" id="pillModal">
+  <div class="modal" style="max-width:360px;">
+    <h3>Add a highlight</h3>
+    <div class="form-row">
+      <label>Text · 内容</label>
+      <input type="text" id="p-text" placeholder="e.g. Fushimi Inari Shrine">
+    </div>
+    <div class="form-row">
+      <label>Color · 颜色</label>
+      <div class="color-swatches" id="p-swatches"></div>
+    </div>
+    <div class="modal-btns">
+      <button class="btn-cancel" onclick="closePillModal()">Cancel</button>
+      <button class="btn-primary" onclick="confirmAddPill()">Add</button>
+    </div>
+  </div>
+</div>
+
+<!-- CLOUD SETUP MODAL -->
+<div class="modal-overlay" id="cloudModal">
+  <div class="modal" style="max-width:520px;">
+    <h3 style="margin-bottom:.4rem;">☁ Cloud Sync</h3>
+    <p style="font-size:12px;color:var(--stone-l);margin-bottom:1.25rem;font-weight:300;">Text → Cloudflare KV · Images → Cloudflare R2 · Free tier (10 GB/month)</p>
+    <div id="cloud-cfg-status"></div>
+    <div class="form-row" style="margin-bottom:1rem;">
+      <label>Worker URL</label>
+      <input type="text" id="cfg-url" placeholder="https://travel-journal.your-name.workers.dev">
+    </div>
+    <div class="form-row" style="margin-bottom:1.5rem;">
+      <label>API Key</label>
+      <input type="password" id="cfg-key" placeholder="Your Worker API key" autocomplete="off">
+    </div>
+    <details style="margin-bottom:1.5rem;">
+      <summary style="font-size:11.5px;font-weight:600;letter-spacing:.08em;color:var(--stone-m);cursor:pointer;padding:.4rem 0;">📋 Cloudflare Setup Guide (click to expand)</summary>
+      <div style="margin-top:.75rem;">
+        <div class="setup-step"><div class="step-num">1</div><div class="step-text">Sign up at <a href="https://dash.cloudflare.com" target="_blank">dash.cloudflare.com</a> (free)</div></div>
+        <div class="setup-step"><div class="step-num">2</div><div class="step-text"><strong>Workers & Pages → KV → Create namespace</strong><br>Name it <code>TRAVEL_KV</code></div></div>
+        <div class="setup-step"><div class="step-num">3</div><div class="step-text"><strong>R2 → Create bucket</strong><br>Name it <code>travel-images</code></div></div>
+        <div class="setup-step"><div class="step-num">4</div><div class="step-text"><strong>Workers & Pages → Create Worker</strong><br>Name it <code>travel-journal</code>, click Deploy, then Edit Code, paste the code below, Save & Deploy:
+          <pre style="background:var(--sand-d);border-radius:var(--r-s);padding:.75rem;margin-top:.5rem;font-size:10px;overflow-x:auto;line-height:1.6;white-space:pre-wrap;user-select:all;">export default {
+  async fetch(request, env) {
+    const cors = {
+      'Access-Control-Allow-Origin': '*',
+      'Access-Control-Allow-Methods': 'GET, POST, PUT, DELETE, OPTIONS',
+      'Access-Control-Allow-Headers': 'Content-Type, X-API-Key',
+    };
+    if (request.method === 'OPTIONS')
+      return new Response(null, { headers: cors });
+    const key = request.headers.get('X-API-Key');
+    if (key !== env.API_KEY)
+      return new Response('Unauthorized', { status: 401, headers: cors });
+    const url = new URL(request.url);
+    if (url.pathname === '/state') {
+      if (request.method === 'GET') {
+        const val = await env.TRAVEL_KV.get('state');
+        if (!val) return new Response('null', { status: 404, headers: cors });
+        return new Response(val, { headers: { ...cors, 'Content-Type': 'application/json' } });
+      }
+      if (request.method === 'POST') {
+        await env.TRAVEL_KV.put('state', await request.text());
+        return new Response('{"ok":true}', { headers: cors });
+      }
+    }
+    const imgMatch = url.pathname.match(/^\/img\/([a-z0-9]+)$/);
+    if (imgMatch) {
+      const imgId = imgMatch[1];
+      if (request.method === 'GET') {
+        const obj = await env.TRAVEL_R2.get(imgId);
+        if (!obj) return new Response('Not found', { status: 404, headers: cors });
+        return new Response(obj.body, { headers: { ...cors, 'Content-Type': obj.httpMetadata?.contentType || 'image/jpeg' } });
+      }
+      if (request.method === 'PUT') {
+        await env.TRAVEL_R2.put(imgId, request.body, { httpMetadata: { contentType: request.headers.get('Content-Type') || 'image/jpeg' } });
+        return new Response('{"ok":true}', { headers: cors });
+      }
+      if (request.method === 'DELETE') {
+        await env.TRAVEL_R2.delete(imgId);
+        return new Response('{"ok":true}', { headers: cors });
+      }
+    }
+    return new Response('Not found', { status: 404, headers: cors });
+  }
+};</pre></div></div>
+        <div class="setup-step"><div class="step-num">5</div><div class="step-text">Worker → <strong>Settings → Bindings</strong><br>① KV Namespace: Variable <code>TRAVEL_KV</code> → select <code>TRAVEL_KV</code><br>② R2 Bucket: Variable <code>TRAVEL_R2</code> → select <code>travel-images</code><br>→ Save & Deploy</div></div>
+        <div class="setup-step"><div class="step-num">6</div><div class="step-text"><strong>Settings → Variables and Secrets → Add → Secret</strong><br>Name: <code>API_KEY</code>, Value: any password → Deploy</div></div>
+        <div class="setup-step"><div class="step-num">7</div><div class="step-text">Paste the Worker URL and your API Key above → Connect ✓</div></div>
+      </div>
+    </details>
+    <div class="modal-btns" style="justify-content:space-between;">
+      <button class="btn-cancel" style="color:var(--rust);border-color:var(--rust);" onclick="disconnectCloud()">Disconnect</button>
+      <div style="display:flex;gap:8px;">
+        <button class="btn-cancel" onclick="closeCloudSetup()">Cancel</button>
+        <button class="btn-primary" id="connect-btn" onclick="connectCloud()">Connect & Sync →</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- HIDDEN FILE INPUTS -->
+<input type="file" class="file-input" id="heroFileInput" accept="image/*">
+<input type="file" class="file-input" id="photoFileInput" accept="image/*">
+<input type="file" class="file-input" id="importFileInput" accept=".json,application/json">
+<input type="file" class="file-input" id="kmlFileInput" accept=".kml,.kmz,application/vnd.google-earth.kml+xml">
+
+<!-- ═══ MAIN PAGE ═══ -->
+<div id="page-main" class="page">
+
+  <!-- EDIT BAR -->
+  <div class="edit-bar">
+    <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
+      <span>✦ <strong>Edit mode</strong> — Click text to edit · Click images to upload</span>
+      <span class="sync-pill spin" id="sync-pill"><span class="spin-icon">⟳</span> Loading…</span>
+    </div>
+    <div class="edit-bar-btns">
+      <button class="btn-sm btn-cloud" onclick="openCloudSetup()">☁ Cloud</button>
+      <button class="btn-sm btn-export" onclick="exportData()">⬇ Export</button>
+      <button class="btn-sm btn-import" onclick="document.getElementById('importFileInput').click()">⬆ Import</button>
+      <button class="btn-sm btn-import" style="color:var(--moss);border-color:var(--moss);" onclick="document.getElementById('kmlFileInput').click()">🗺 KML</button>
+      <button class="btn-sm btn-save" onclick="syncAll()">☁ Sync</button>
+      <button class="btn-sm btn-clear" onclick="clearAll()">Clear</button>
+    </div>
+  </div>
+
+  <!-- HEADER -->
+  <div class="header">
+    <div>
+      <p class="eyebrow" id="h-eyebrow" contenteditable="true">Hao's Travel Journal · 旅行地图</p>
+      <h1 class="h-title" id="h-title" contenteditable="true">Places &amp; wanderings</h1>
+      <p class="h-sub" id="h-sub" contenteditable="true">A living map of places visited and dreamed of</p>
+    </div>
+    <div class="header-deco">✦</div>
+  </div>
+
+  <!-- WORLD MAP -->
+  <div class="map-section">
+    <div id="map-main"></div>
+  </div>
+
+  <!-- SLICER BAR -->
+  <div class="slicer-bar">
+    <div class="slicer-group">
+      <span class="slicer-label">Year · 年份</span>
+      <div class="slicer-chips" id="slicer-year"></div>
+    </div>
+    <div class="slicer-divider"></div>
+    <div class="slicer-group">
+      <span class="slicer-label">Country · 国家</span>
+      <div class="slicer-chips" id="slicer-country"></div>
+    </div>
+    <div class="slicer-divider"></div>
+    <div class="slicer-group">
+      <span class="slicer-label">Status · 状态</span>
+      <div class="slicer-chips" id="slicer-status"></div>
+    </div>
+  </div>
+
+  <!-- NO RESULTS -->
+  <div class="no-results" id="no-results">No places match the current filter ✦</div>
+
+  <!-- COMPACT PLACE CARDS -->
+  <div id="places-container"></div>
+
+  <!-- ADD PLACE -->
+  <button class="add-place-btn" onclick="openPlaceModal()">
+    <span class="add-icon">+</span>
+    Add a new place · 添加新地点
+  </button>
+
+  <p class="footer" id="h-footer" contenteditable="true">The world is a book — those who do not travel read only one page ✦</p>
+</div>
+
+<!-- ═══ SUB-PAGE ═══ -->
+<div id="page-sub" class="page" style="display:none;">
+
+  <!-- BACK -->
+  <button class="back-btn" onclick="location.hash='#'">← Back to all places</button>
+
+  <!-- SUB HEADER -->
+  <div class="sub-header">
+    <p class="sub-eyebrow" id="sub-eyebrow">Country</p>
+    <h2 class="sub-title" id="sub-title">Japan</h2>
+    <p class="sub-count" id="sub-count">3 places</p>
+  </div>
+
+  <!-- SUB MAP -->
+  <div class="map-section">
+    <div id="map-sub"></div>
+  </div>
+
+  <!-- SUB STATUS FILTER -->
+  <div class="slicer-bar" style="margin-bottom:2rem;">
+    <div class="slicer-group">
+      <span class="slicer-label">Status · 状态</span>
+      <div class="slicer-chips" id="slicer-sub-status"></div>
+    </div>
+  </div>
+
+  <!-- FULL PLACE CARDS -->
+  <div id="sub-places-container"></div>
+
+  <!-- ADD PLACE (context-aware) -->
+  <button class="add-place-btn" id="sub-add-btn" onclick="openPlaceModalInContext()">
+    <span class="add-icon">+</span>
+    Add a place here · 在这里添加地点
+  </button>
+
+</div>
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script>
+// ═══════════════════════════════════════════════
+//  CONSTANTS & STATE
+// ═══════════════════════════════════════════════
+const STORAGE_KEY = 'travel_journal_v1';
+const IMG_PREFIX  = 'travel_img_v1_';
+const CFG_KEY     = 'travel_cf_v1';
+const PILL_COLORS = ['#3A6A9C','#5DCAA5','#4A6741','#6A9848','#A85230','#C4922A','#7A3068','#8A6030','#3A7A7A'];
+
+const STATUS_MAP = {
+  done:    { label: 'Done · 已去过',   cls: 'status-done' },
+  planned: { label: 'Planned · 计划中', cls: 'status-planned' },
+};
+
+let state = {
+  header: {
+    eyebrow: "Hao's Travel Journal · 旅行地图",
+    title:   'Places & wanderings',
+    sub:     'A living map of places visited and dreamed of',
+    footer:  'The world is a book — those who do not travel read only one page ✦'
+  },
+  places: []
+};
+
+let _activePlaceId   = null;
+let _activePillColor = PILL_COLORS[0];
+let _subFilter       = { type: null, value: null }; // { type:'country'|'year', value }
+let _subStatusFilter = 'all';
+let _mainStatusFilter= 'all';
+
+// Lightbox context
+let _lightboxCtx = null; // { placeId, photoId }
+
+// ═══════════════════════════════════════════════
+//  COUNTRY BOUNDING BOXES  [[sw_lat, sw_lng], [ne_lat, ne_lng]]
+// ═══════════════════════════════════════════════
+const COUNTRY_BOUNDS = {
+  'Japan':          [[24.0,122.9],[45.5,153.0]],
+  'China':          [[18.0,73.5],[53.5,135.0]],
+  'USA':            [[24.5,-124.8],[49.4,-66.9]],
+  'France':         [[42.3,-4.8],[51.1,8.2]],
+  'Germany':        [[47.3,6.0],[55.1,15.0]],
+  'UK':             [[49.9,-8.2],[60.9,1.8]],
+  'Italy':          [[36.6,6.6],[47.1,18.5]],
+  'Spain':          [[36.0,-9.3],[43.8,4.3]],
+  'Portugal':       [[36.9,-9.5],[42.2,-6.2]],
+  'Greece':         [[34.8,19.4],[41.7,26.6]],
+  'Australia':      [[-43.6,113.3],[-10.7,153.6]],
+  'Canada':         [[42.0,-140.9],[83.1,-52.6]],
+  'Mexico':         [[14.5,-117.1],[32.7,-86.7]],
+  'Brazil':         [[-33.7,-73.9],[5.3,-34.8]],
+  'Argentina':      [[-55.1,-73.6],[-21.8,-53.6]],
+  'South Korea':    [[33.1,124.6],[38.6,130.9]],
+  'Thailand':       [[5.6,97.3],[20.5,105.6]],
+  'Vietnam':        [[8.4,102.1],[23.4,109.5]],
+  'Indonesia':      [[-11.0,95.0],[6.0,141.0]],
+  'India':          [[8.0,68.0],[37.1,97.4]],
+  'Nepal':          [[26.3,80.1],[30.4,88.2]],
+  'Turkey':         [[36.0,26.0],[42.1,44.8]],
+  'Egypt':          [[22.0,24.7],[31.7,37.0]],
+  'Morocco':        [[27.7,-13.2],[35.9,-1.1]],
+  'South Africa':   [[-34.8,16.3],[-22.1,32.9]],
+  'Kenya':          [[-4.7,33.9],[4.6,41.9]],
+  'Tanzania':       [[-11.7,29.3],[-1.0,40.4]],
+  'Peru':           [[-18.4,-81.3],[0.0,-68.7]],
+  'Colombia':       [[-4.2,-79.0],[12.5,-66.9]],
+  'Chile':          [[-55.9,-75.6],[-17.5,-66.5]],
+  'Norway':         [[57.9,4.5],[71.2,31.1]],
+  'Sweden':         [[55.3,11.1],[69.1,24.2]],
+  'Denmark':        [[54.6,8.1],[57.7,15.2]],
+  'Netherlands':    [[50.7,3.4],[53.6,7.2]],
+  'Belgium':        [[49.5,2.5],[51.5,6.4]],
+  'Switzerland':    [[45.8,6.0],[47.8,10.5]],
+  'Austria':        [[46.4,9.5],[49.0,17.2]],
+  'Czech Republic': [[48.6,12.1],[51.1,18.9]],
+  'Poland':         [[49.0,14.1],[54.8,24.1]],
+  'Hungary':        [[45.7,16.1],[48.6,22.9]],
+  'Croatia':        [[42.4,13.5],[46.5,19.4]],
+  'New Zealand':    [[-46.6,166.4],[-34.4,178.6]],
+  'Iceland':        [[63.4,-24.5],[66.6,-13.5]],
+  'Ireland':        [[51.4,-10.5],[55.4,-6.0]],
+  'Singapore':      [[1.1,103.6],[1.5,104.1]],
+  'Malaysia':       [[0.8,99.6],[7.4,119.3]],
+  'Philippines':    [[4.6,116.9],[21.1,126.6]],
+  'Taiwan':         [[21.9,119.3],[25.3,122.0]],
+  'Hong Kong':      [[22.1,113.8],[22.6,114.4]],
+  'UAE':            [[22.6,51.6],[26.1,56.4]],
+  'Cambodia':       [[10.4,102.3],[14.7,107.6]],
+  'Myanmar':        [[9.8,92.2],[28.5,101.2]],
+  'Sri Lanka':      [[5.9,79.7],[9.8,81.9]],
+  'Jordan':         [[29.2,34.9],[33.4,39.3]],
+  'Israel':         [[29.5,34.3],[33.3,35.9]],
+  'Russia':         [[41.2,19.6],[81.9,180.0]],
+  'Romania':        [[43.6,20.3],[48.3,30.1]],
+  'Bulgaria':       [[41.2,22.4],[44.2,28.6]],
+  'Hungary':        [[45.7,16.1],[48.6,22.9]],
+  'Slovakia':       [[47.7,16.8],[49.6,22.6]],
+  'Slovenia':       [[45.4,13.4],[46.9,16.6]],
+  'Estonia':        [[57.5,21.8],[59.7,28.2]],
+  'Latvia':         [[55.7,21.0],[58.1,28.3]],
+  'Lithuania':      [[53.9,20.9],[56.5,26.8]],
+  'Finland':        [[59.8,20.0],[70.1,31.6]],
+  'Cyprus':         [[34.6,32.3],[35.7,34.6]],
+};
+
+// ═══════════════════════════════════════════════
+//  IMAGE CACHE
+// ═══════════════════════════════════════════════
+function cacheSet(imgId, dataUrl) {
+  try { localStorage.setItem(IMG_PREFIX + imgId, dataUrl); } catch(e) {}
+}
+function cacheGet(imgId) {
+  if (!imgId) return '';
+  return localStorage.getItem(IMG_PREFIX + imgId) || '';
+}
+function cacheDel(imgId) {
+  if (imgId) localStorage.removeItem(IMG_PREFIX + imgId);
+}
+
+const _blobUrlCache = {};
+function imgSrc(imgId, onLoad) {
+  if (!imgId) return '';
+  if (_blobUrlCache[imgId]) return _blobUrlCache[imgId];
+  const cached = cacheGet(imgId);
+  if (cached) return cached;
+  const cfg = getCfg();
+  if (cfg.url) {
+    fetch(cfg.url + '/img/' + imgId, { headers: { 'X-API-Key': cfg.apiKey } })
+      .then(r => { if (!r.ok) throw new Error(r.status); return r.blob(); })
+      .then(blob => {
+        const blobUrl = URL.createObjectURL(blob);
+        _blobUrlCache[imgId] = blobUrl;
+        const reader = new FileReader();
+        reader.onload = e => cacheSet(imgId, e.target.result);
+        reader.readAsDataURL(blob);
+        document.querySelectorAll(`[data-imgid="${imgId}"]`).forEach(img => {
+          img.src = blobUrl;
+          img.closest('.hero-upload-area')?.classList.remove('empty');
+          const mp = img.closest('.masonry-photo');
+          if (mp) applyMasonryClass(img);
+        });
+        if (onLoad) onLoad(blobUrl);
+      })
+      .catch(() => {});
+  }
+  return '';
+}
+
+// ═══════════════════════════════════════════════
+//  PENDING IMAGE OPS
+// ═══════════════════════════════════════════════
+const _pendingUploads = {};
+const _pendingDeletes = new Set();
+
+// ═══════════════════════════════════════════════
+//  CLOUD CONFIG
+// ═══════════════════════════════════════════════
+function getCfg()   { try { return JSON.parse(localStorage.getItem(CFG_KEY))||{}; } catch(e){ return {}; } }
+function saveCfg(c) { localStorage.setItem(CFG_KEY, JSON.stringify(c)); }
+
+function setSyncPill(status, text) {
+  const el = document.getElementById('sync-pill');
+  if (!el) return;
+  el.className = 'sync-pill ' + (status||'');
+  el.innerHTML = status === 'spin' ? `<span class="spin-icon">⟳</span> ${text}` : text;
+}
+
+function openCloudSetup() {
+  const cfg = getCfg();
+  document.getElementById('cfg-url').value = cfg.url || '';
+  document.getElementById('cfg-key').value = cfg.apiKey || '';
+  const s = document.getElementById('cloud-cfg-status');
+  s.innerHTML = cfg.url
+    ? `<div class="cfg-connected">✓ Connected: ${cfg.url}</div>`
+    : `<div class="cfg-disconnected">Not connected — data saved locally only</div>`;
+  document.getElementById('cloudModal').classList.add('open');
+}
+function closeCloudSetup() { document.getElementById('cloudModal').classList.remove('open'); }
+
+async function connectCloud() {
+  const url    = document.getElementById('cfg-url').value.trim().replace(/\/+$/, '');
+  const apiKey = document.getElementById('cfg-key').value.trim();
+  if (!url || !apiKey) { showToast('⚠ Please fill in Worker URL and API Key'); return; }
+  const btn = document.getElementById('connect-btn');
+  btn.textContent = 'Testing…'; btn.disabled = true;
+  try {
+    const res = await fetch(url + '/state', { headers: { 'X-API-Key': apiKey } });
+    if (res.status === 401) { showToast('⚠ Incorrect API Key'); btn.textContent = 'Connect & Sync →'; btn.disabled = false; return; }
+    if (!res.ok && res.status !== 404) { showToast('⚠ Connection failed: ' + res.status); btn.textContent = 'Connect & Sync →'; btn.disabled = false; return; }
+  } catch(e) { showToast('⚠ Cannot connect, check URL'); btn.textContent = 'Connect & Sync →'; btn.disabled = false; return; }
+  saveCfg({ url, apiKey });
+  btn.textContent = 'Connect & Sync →'; btn.disabled = false;
+  closeCloudSetup();
+  await syncAll();
+}
+function disconnectCloud() {
+  if (!confirm('Disconnect cloud sync? Local data is preserved.')) return;
+  saveCfg({});
+  setSyncPill('', '💾 Local only');
+  closeCloudSetup();
+  showToast('Cloud sync disconnected');
+}
+
+// ═══════════════════════════════════════════════
+//  FLUSH EDITS → STATE
+// ═══════════════════════════════════════════════
+function flushEdits() {
+  state.header.eyebrow = document.getElementById('h-eyebrow')?.innerText || state.header.eyebrow;
+  state.header.title   = document.getElementById('h-title')?.innerText   || state.header.title;
+  state.header.sub     = document.getElementById('h-sub')?.innerText     || state.header.sub;
+  state.header.footer  = document.getElementById('h-footer')?.innerText  || state.header.footer;
+  state.places.forEach(place => {
+    const el = document.getElementById('pf-' + place.id);
+    if (!el) return;
+    place.name  = el.querySelector('.trip-name')?.innerText  || place.name;
+    place.year  = parseInt(el.querySelector('.trip-date')?.innerText) || place.year;
+    place.notes = el.querySelector('.place-notes')?.innerText || place.notes;
+    place.highlights.forEach(h => {
+      const pe = document.getElementById('pill-'+h.id);
+      if (pe) { const sp = pe.querySelector('[contenteditable]'); if (sp) h.text = sp.innerText; }
+    });
+    place.photos.forEach(p => {
+      // captions are flushed via lightbox on close
+    });
+  });
+}
+
+// ═══════════════════════════════════════════════
+//  CLOUD API HELPERS
+// ═══════════════════════════════════════════════
+async function apiGetState(cfg) {
+  const res = await fetch(cfg.url + '/state', { headers: { 'X-API-Key': cfg.apiKey } });
+  if (res.status === 404) return null;
+  if (!res.ok) throw new Error('GET /state ' + res.status);
+  return res.json();
+}
+async function apiPostState(cfg, stateObj) {
+  const res = await fetch(cfg.url + '/state', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', 'X-API-Key': cfg.apiKey },
+    body: JSON.stringify(stateObj)
+  });
+  if (!res.ok) throw new Error('POST /state ' + res.status);
+}
+async function apiPutImage(cfg, imgId, blob) {
+  const res = await fetch(cfg.url + '/img/' + imgId, {
+    method: 'PUT',
+    headers: { 'Content-Type': blob.type || 'image/jpeg', 'X-API-Key': cfg.apiKey },
+    body: blob
+  });
+  if (!res.ok) throw new Error('PUT /img ' + res.status);
+}
+async function apiDeleteImage(cfg, imgId) {
+  await fetch(cfg.url + '/img/' + imgId, { method: 'DELETE', headers: { 'X-API-Key': cfg.apiKey } });
+}
+
+// ═══════════════════════════════════════════════
+//  SYNC / LOAD
+// ═══════════════════════════════════════════════
+async function syncAll() {
+  flushEdits();
+  const cfg = getCfg();
+  try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch(e) {}
+  if (!cfg.url) { setSyncPill('', '💾 Saved locally'); showToast('✓ Saved locally'); return; }
+  setSyncPill('spin', 'Syncing…');
+  try {
+    const uploadIds = Object.keys(_pendingUploads);
+    for (let i = 0; i < uploadIds.length; i++) {
+      const id = uploadIds[i];
+      setSyncPill('spin', `Uploading ${i+1}/${uploadIds.length}…`);
+      await apiPutImage(cfg, id, _pendingUploads[id]);
+      delete _pendingUploads[id];
+    }
+    for (const id of _pendingDeletes) {
+      await apiDeleteImage(cfg, id);
+      _pendingDeletes.delete(id);
+    }
+    await apiPostState(cfg, state);
+    setSyncPill('ok', '☁ Synced');
+    showToast('✓ Synced to cloud');
+  } catch(e) {
+    setSyncPill('err', '⚠ Sync failed');
+    showToast('⚠ Sync failed, saved locally: ' + e.message);
+  }
+}
+async function saveAll() { await syncAll(); }
+
+async function loadAll() {
+  const cfg = getCfg();
+  if (cfg.url) {
+    setSyncPill('spin', 'Loading from cloud…');
+    try {
+      const data = await apiGetState(cfg);
+      if (data && Array.isArray(data.places)) {
+        state = data;
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+        setSyncPill('ok', '☁ Synced');
+        return;
+      }
+    } catch(e) {
+      setSyncPill('err', '⚠ Cloud load failed, using local');
+    }
+  } else {
+    setSyncPill('', '💾 Local storage');
+  }
+  const raw = localStorage.getItem(STORAGE_KEY);
+  if (!raw) return;
+  try { state = JSON.parse(raw); } catch(e) {}
+}
+
+function clearAll() {
+  if (!confirm('Clear all data? This cannot be undone.')) return;
+  const cfg = getCfg();
+  if (cfg.url) {
+    state.places.forEach(p => {
+      if (p.heroImgId) apiDeleteImage(cfg, p.heroImgId);
+      p.photos.forEach(ph => { if (ph.imgId) apiDeleteImage(cfg, ph.imgId); });
+    });
+    apiPostState(cfg, { header: state.header, places: [] });
+  }
+  localStorage.removeItem(STORAGE_KEY);
+  location.reload();
+}
+
+// ═══════════════════════════════════════════════
+//  EXPORT / IMPORT
+// ═══════════════════════════════════════════════
+function exportData() {
+  flushEdits();
+  const json = JSON.stringify(state, null, 2);
+  const blob = new Blob([json], { type: 'application/json' });
+  const url  = URL.createObjectURL(blob);
+  const d    = new Date().toISOString().slice(0,10);
+  const a    = document.createElement('a');
+  a.href = url; a.download = `travel_journal_${d}.json`; a.click();
+  URL.revokeObjectURL(url);
+  showToast('✓ Exported JSON');
+}
+
+document.getElementById('importFileInput').addEventListener('change', function() {
+  const file = this.files[0]; if (!file) return;
+  const reader = new FileReader();
+  reader.onload = async function(e) {
+    let imported;
+    try { imported = JSON.parse(e.target.result); } catch(err) { showToast('⚠ Cannot parse file'); return; }
+    if (!imported || !Array.isArray(imported.places)) { showToast('⚠ Invalid file format'); return; }
+    if (!confirm(`Import will replace all current data.\nFile contains ${imported.places.length} places. Continue?`)) return;
+    if (!imported.header) imported.header = state.header;
+    state = imported;
+    await syncAll();
+    render();
+    router();
+    showToast(`✓ Imported ${imported.places.length} places`);
+  };
+  reader.readAsText(file, 'UTF-8');
+  this.value = '';
+});
+
+// ═══════════════════════════════════════════════
+//  KML IMPORT
+// ═══════════════════════════════════════════════
+document.getElementById('kmlFileInput').addEventListener('change', function() {
+  const file = this.files[0]; if (!file) return;
+  const reader = new FileReader();
+  reader.onload = async function(e) {
+    const places = parseKML(e.target.result);
+    if (places.length === 0) { showToast('⚠ No placemarks found in KML'); return; }
+    if (!confirm(`Found ${places.length} placemarks in KML.\nAdd them to your travel journal?`)) return;
+    state.places.push(...places);
+    await syncAll();
+    render();
+    router();
+    showToast(`✓ Imported ${places.length} places from KML`);
+  };
+  reader.readAsText(file, 'UTF-8');
+  this.value = '';
+});
+
+function parseKML(text) {
+  const parser = new DOMParser();
+  const doc = parser.parseFromString(text, 'text/xml');
+  const placemarks = Array.from(doc.querySelectorAll('Placemark'));
+  const places = [];
+  placemarks.forEach(pm => {
+    const name = pm.querySelector('name')?.textContent?.trim() || 'Unnamed';
+    const coordsEl = pm.querySelector('Point coordinates') || pm.querySelector('coordinates');
+    if (!coordsEl) return;
+    const parts = coordsEl.textContent.trim().split(',');
+    const lng = parseFloat(parts[0]), lat = parseFloat(parts[1]);
+    if (isNaN(lat) || isNaN(lng)) return;
+    // Try to get country from enclosing Folder
+    let country = '';
+    let el = pm.parentElement;
+    while (el) {
+      if (el.tagName === 'Folder') {
+        country = el.querySelector(':scope > name')?.textContent?.trim() || '';
+        if (country) break;
+      }
+      el = el.parentElement;
+    }
+    places.push({
+      id: uid(), name, country, lat, lng,
+      year: new Date().getFullYear(), status: 'done',
+      heroImgId: '', notes: '', photos: [], highlights: []
+    });
+  });
+  return places;
+}
+
+// ═══════════════════════════════════════════════
+//  LEAFLET MAP
+// ═══════════════════════════════════════════════
+let _mapMain = null;
+let _mapSub  = null;
+const _markersMain = {};
+const _markersSub  = {};
+
+function makeMarkerIcon(status) {
+  const color = status === 'done' ? '#4A6741' : '#3A6A9C';
+  return L.divIcon({
+    className: '',
+    html: `<div style="width:12px;height:12px;border-radius:50%;background:${color};border:2.5px solid white;box-shadow:0 2px 6px rgba(0,0,0,.35);"></div>`,
+    iconSize: [12, 12],
+    iconAnchor: [6, 6],
+    popupAnchor: [0, -10]
+  });
+}
+
+function initMapMain() {
+  if (_mapMain) { setTimeout(() => _mapMain.invalidateSize(), 80); return; }
+  _mapMain = L.map('map-main', { zoomControl: true, scrollWheelZoom: false }).setView([20, 0], 2);
+  L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+    attribution: '© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>',
+    maxZoom: 18
+  }).addTo(_mapMain);
+}
+
+function initMapSub(places, countryName) {
+  if (!_mapSub) {
+    _mapSub = L.map('map-sub', { scrollWheelZoom: false }).setView([20, 0], 3);
+    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+      attribution: '© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>',
+      maxZoom: 18
+    }).addTo(_mapSub);
+  }
+  // Clear old markers
+  Object.values(_markersSub).forEach(m => { _mapSub.removeLayer(m); });
+  for (const k in _markersSub) delete _markersSub[k];
+
+  // Add filtered markers
+  const validPlaces = places.filter(p => p.lat && p.lng);
+  validPlaces.forEach(p => addMarkerToMap(_mapSub, p, _markersSub));
+
+  // Fit bounds
+  if (countryName && COUNTRY_BOUNDS[countryName]) {
+    _mapSub.fitBounds(COUNTRY_BOUNDS[countryName], { padding: [30, 30] });
+  } else if (validPlaces.length > 0) {
+    const group = L.featureGroup(Object.values(_markersSub));
+    _mapSub.fitBounds(group.getBounds().pad(0.4));
+  }
+  setTimeout(() => _mapSub.invalidateSize(), 80);
+}
+
+function addMarkerToMap(map, place, markersObj) {
+  if (!place.lat || !place.lng) return;
+  const marker = L.marker([place.lat, place.lng], {
+    icon: makeMarkerIcon(place.status),
+    title: place.name
+  }).addTo(map);
+  const heroSrc = place.heroImgId ? (imgSrc(place.heroImgId) || '') : '';
+  const imgHtml = heroSrc ? `<img src="${heroSrc}" style="width:100%;height:75px;object-fit:cover;border-radius:4px;margin-bottom:6px;display:block;">` : '';
+  marker.bindPopup(`
+    <div style="font-family:'Jost',sans-serif;min-width:140px;">
+      ${imgHtml}
+      <div class="map-popup-name">${escHtml(place.name)}</div>
+      <div class="map-popup-sub">${escHtml(place.country)}${place.year ? ' · ' + place.year : ''}</div>
+    </div>
+  `, { maxWidth: 180 });
+  markersObj[place.id] = marker;
+}
+
+function updateMainMapPins() {
+  if (!_mapMain) return;
+  // Clear all
+  Object.values(_markersMain).forEach(m => { _mapMain.removeLayer(m); });
+  for (const k in _markersMain) delete _markersMain[k];
+  // Re-add filtered
+  const filtered = _mainStatusFilter === 'all'
+    ? state.places
+    : state.places.filter(p => p.status === _mainStatusFilter);
+  filtered.forEach(p => addMarkerToMap(_mapMain, p, _markersMain));
+}
+
+// ═══════════════════════════════════════════════
+//  HASH ROUTER
+// ═══════════════════════════════════════════════
+function router() {
+  const hash = location.hash || '#';
+  if (hash.startsWith('#/country/')) {
+    const country = decodeURIComponent(hash.slice(10));
+    showSubPage('country', country);
+  } else if (hash.startsWith('#/year/')) {
+    const year = parseInt(hash.slice(7));
+    showSubPage('year', year);
+  } else {
+    showMainPage();
+  }
+}
+
+function showMainPage() {
+  document.getElementById('page-main').style.display = '';
+  document.getElementById('page-sub').style.display  = 'none';
+  if (_mapMain) setTimeout(() => _mapMain.invalidateSize(), 80);
+}
+
+function showSubPage(type, value) {
+  document.getElementById('page-main').style.display = 'none';
+  document.getElementById('page-sub').style.display  = '';
+
+  _subFilter = { type, value };
+  _subStatusFilter = 'all';
+
+  // Update header
+  const eyebrow = type === 'country' ? 'Country · 国家' : 'Year · 年份';
+  document.getElementById('sub-eyebrow').textContent = eyebrow;
+  document.getElementById('sub-title').textContent = String(value);
+
+  // Filter places
+  const filtered = getSubFilteredPlaces();
+  document.getElementById('sub-count').textContent = filtered.length + (filtered.length === 1 ? ' place' : ' places');
+
+  // Build sub status slicer
+  buildSubStatusSlicer();
+
+  // Render place cards
+  renderSubPlaces(filtered);
+
+  // Map
+  initMapSub(filtered, type === 'country' ? value : null);
+
+  // Context-aware add button
+  const addBtn = document.getElementById('sub-add-btn');
+  if (type === 'country') {
+    addBtn.querySelector('span:last-child').textContent = `Add a place in ${value} · 添加地点`;
+  } else {
+    addBtn.querySelector('span:last-child').textContent = `Add a place from ${value} · 添加地点`;
+  }
+}
+
+function getSubFilteredPlaces() {
+  if (!_subFilter.type) return [];
+  let places = _subFilter.type === 'country'
+    ? state.places.filter(p => p.country === _subFilter.value)
+    : state.places.filter(p => p.year === _subFilter.value);
+  if (_subStatusFilter !== 'all') {
+    places = places.filter(p => p.status === _subStatusFilter);
+  }
+  return places;
+}
+
+// ═══════════════════════════════════════════════
+//  RENDER
+// ═══════════════════════════════════════════════
+function render() {
+  document.getElementById('h-eyebrow').innerText = state.header.eyebrow;
+  document.getElementById('h-title').innerText   = state.header.title;
+  document.getElementById('h-sub').innerText     = state.header.sub;
+  document.getElementById('h-footer').innerText  = state.header.footer;
+  buildSlicers();
+  renderMainPlaces();
+  initMapMain();
+  updateMainMapPins();
+}
+
+function buildSlicers() {
+  const years     = [...new Set(state.places.map(p => p.year).filter(Boolean))].sort((a,b)=>a-b);
+  const countries = [...new Set(state.places.map(p => (p.country||'').trim()).filter(Boolean))].sort();
+  const statuses  = ['done','planned'].filter(s => state.places.some(p => p.status === s));
+
+  // Year chips → navigate
+  renderSlicer('slicer-year', ['all', ...years], null,
+    v => { if (v === 'all') { /* nothing */ } else location.hash = '#/year/' + v; },
+    v => v === 'all' ? 'All' : String(v),
+    false
+  );
+  // Country chips → navigate
+  renderSlicer('slicer-country', ['all', ...countries], null,
+    v => { if (v === 'all') { /* nothing */ } else location.hash = '#/country/' + encodeURIComponent(v); },
+    v => v === 'all' ? 'All' : v,
+    false
+  );
+  // Status chips → filter map
+  renderSlicer('slicer-status', ['all', ...statuses], _mainStatusFilter,
+    v => { _mainStatusFilter = v; buildSlicers(); renderMainPlaces(); updateMainMapPins(); },
+    v => v === 'all' ? 'All' : STATUS_MAP[v]?.label.split(' · ')[0] || v,
+    true
+  );
+}
+
+function buildSubStatusSlicer() {
+  const statuses = ['done','planned'].filter(s => {
+    const all = _subFilter.type === 'country'
+      ? state.places.filter(p => p.country === _subFilter.value)
+      : state.places.filter(p => p.year === _subFilter.value);
+    return all.some(p => p.status === s);
+  });
+  renderSlicer('slicer-sub-status', ['all', ...statuses], _subStatusFilter,
+    v => {
+      _subStatusFilter = v;
+      buildSubStatusSlicer();
+      const filtered = getSubFilteredPlaces();
+      document.getElementById('sub-count').textContent = filtered.length + (filtered.length === 1 ? ' place' : ' places');
+      renderSubPlaces(filtered);
+      // Update sub map markers
+      if (_mapSub) {
+        Object.values(_markersSub).forEach(m => { _mapSub.removeLayer(m); });
+        for (const k in _markersSub) delete _markersSub[k];
+        filtered.filter(p => p.lat && p.lng).forEach(p => addMarkerToMap(_mapSub, p, _markersSub));
+      }
+    },
+    v => v === 'all' ? 'All' : STATUS_MAP[v]?.label.split(' · ')[0] || v,
+    true
+  );
+}
+
+function renderSlicer(containerId, values, active, onChange, labelFn, allowActive) {
+  const el = document.getElementById(containerId);
+  if (!el) return;
+  el.innerHTML = '';
+  values.forEach(v => {
+    const btn = document.createElement('button');
+    const isActive = allowActive && String(v) === String(active);
+    btn.className = 'chip' + (v === 'all' ? ' all' : '') + (isActive ? ' active' : '');
+    btn.textContent = labelFn(v);
+    btn.addEventListener('click', () => onChange(v));
+    el.appendChild(btn);
+  });
+}
+
+function renderMainPlaces() {
+  const container = document.getElementById('places-container');
+  container.innerHTML = '';
+  const filtered = _mainStatusFilter === 'all'
+    ? state.places
+    : state.places.filter(p => p.status === _mainStatusFilter);
+  filtered.sort((a,b) => (a.year||9999)-(b.year||9999));
+  filtered.forEach(p => container.appendChild(buildCompactCard(p)));
+  document.getElementById('no-results').style.display = state.places.length === 0 ? 'block' : 'none';
+}
+
+function renderSubPlaces(places) {
+  const container = document.getElementById('sub-places-container');
+  container.innerHTML = '';
+  places.sort((a,b) => (a.year||9999)-(b.year||9999));
+  places.forEach(p => container.appendChild(buildFullCard(p)));
+
+  // Apply masonry class to images already in DOM
+  container.querySelectorAll('.masonry-photo img').forEach(img => applyMasonryClass(img));
+
+  // Watch for async image loads
+  watchMasonryContainers(container);
+}
+
+// ═══════════════════════════════════════════════
+//  COMPACT CARD (main page)
+// ═══════════════════════════════════════════════
+function buildCompactCard(place) {
+  const sm = STATUS_MAP[place.status] || STATUS_MAP.done;
+  const heroSrc = place.heroImgId ? imgSrc(place.heroImgId) : '';
+  const wrap = document.createElement('div');
+  wrap.className = 'place-card-compact';
+  wrap.id = 'pc-' + place.id;
+  wrap.innerHTML = `
+    <div class="pcc-thumb" onclick="goToPlace('${escHtml(place.country)}','${place.id}')">
+      ${heroSrc
+        ? `<img src="${escHtml(heroSrc)}" data-imgid="${escHtml(place.heroImgId)}" alt="">`
+        : `<div class="pcc-thumb-empty">🌍</div>`}
+    </div>
+    <div class="pcc-body">
+      <div class="pcc-meta">
+        <span class="status-badge ${sm.cls}" onclick="cycleStatusCompact(event,'${place.id}')">${sm.label.split(' · ')[0]}</span>
+        <span class="pcc-year">${place.year || ''}</span>
+      </div>
+      <p class="pcc-name">${escHtml(place.name)}</p>
+      <p class="pcc-country">${escHtml(place.country)}</p>
+      <button class="pcc-go" onclick="goToPlace('${encodeURIComponent(place.country)}','${place.id}')">
+        View details →
+      </button>
+    </div>
+    <button class="pcc-del" onclick="deletePlace('${place.id}')" title="Delete">✕</button>
+  `;
+  return wrap;
+}
+
+function goToPlace(country, placeId) {
+  location.hash = '#/country/' + encodeURIComponent(decodeURIComponent(country));
+}
+
+function cycleStatusCompact(e, placeId) {
+  e.stopPropagation();
+  const place = state.places.find(p => p.id === placeId);
+  if (!place) return;
+  place.status = place.status === 'done' ? 'planned' : 'done';
+  const sm = STATUS_MAP[place.status];
+  const badge = document.querySelector('#pc-'+placeId+' .status-badge');
+  if (badge) { badge.textContent = sm.label.split(' · ')[0]; badge.className = 'status-badge ' + sm.cls; }
+  // Also update full card if visible
+  const fbadge = document.querySelector('#pf-'+placeId+' .status-badge');
+  if (fbadge) { fbadge.textContent = sm.label.split(' · ')[0]; fbadge.className = 'status-badge ' + sm.cls; }
+  // Update map marker
+  const marker = _markersMain[placeId];
+  if (marker) marker.setIcon(makeMarkerIcon(place.status));
+  const markerSub = _markersSub[placeId];
+  if (markerSub) markerSub.setIcon(makeMarkerIcon(place.status));
+  autoSave();
+}
+
+// ═══════════════════════════════════════════════
+//  FULL CARD (sub-page)
+// ═══════════════════════════════════════════════
+function buildFullCard(place) {
+  const sm = STATUS_MAP[place.status] || STATUS_MAP.done;
+  const heroSrc = place.heroImgId ? imgSrc(place.heroImgId) : '';
+  const wrap = document.createElement('div');
+  wrap.id = 'pf-' + place.id;
+  wrap.innerHTML = `
+  <div class="place-card-full">
+    <button class="card-del-btn" onclick="deletePlace('${place.id}')" title="Delete">✕</button>
+
+    <!-- HEADER -->
+    <div class="card-header">
+      <div style="flex:1;min-width:0;">
+        <div class="meta-row">
+          <span class="status-badge ${sm.cls}" onclick="cycleStatusFull('${place.id}')">${sm.label.split(' · ')[0]}</span>
+          <span class="trip-date" contenteditable="true">${place.year || ''}</span>
+        </div>
+        <h2 class="trip-name" contenteditable="true">${escHtml(place.name)}</h2>
+        <p class="trip-country">${escHtml(place.country)}</p>
+      </div>
+    </div>
+
+    <!-- HERO -->
+    <div class="hero-block">
+      <p class="slabel">Hero photo · 主图</p>
+      <div class="hero-upload-area ${heroSrc ? '' : 'empty'}"
+           id="hero-${place.id}"
+           onclick="triggerHeroUpload('${place.id}')">
+        ${heroSrc ? `<img src="${escHtml(heroSrc)}" data-imgid="${escHtml(place.heroImgId)}" alt="">` : ''}
+        <div class="hero-upload-overlay">
+          <span class="up-icon">📷</span>
+          <span class="up-text">${heroSrc ? 'Click to replace hero photo' : 'Click to upload hero photo'}</span>
+          <span class="up-hint">Best at landscape orientation, 3:2 ratio</span>
+        </div>
+        ${heroSrc ? `<button class="hero-del-btn" onclick="clearHero(event,'${place.id}')">✕</button>` : ''}
+      </div>
+    </div>
+
+    <!-- GALLERY -->
+    <div class="gallery-section">
+      <p class="slabel">Gallery · 相册</p>
+      <div class="masonry-grid" id="masonry-${place.id}">
+        ${place.photos.map(ph => buildMasonryPhotoHTML(ph, place.id)).join('')}
+        <button class="add-photo-tile" onclick="addPhoto('${place.id}')">
+          <span class="aph-icon">＋</span><span>Add photo</span>
+        </button>
+      </div>
+    </div>
+
+    <!-- NOTES -->
+    <div class="notes-section">
+      <p class="slabel">Notes · 笔记</p>
+      <div class="place-notes" contenteditable="true"
+           data-ph="Write something about this place…"
+           id="notes-${place.id}">${escHtml(place.notes || '')}</div>
+    </div>
+
+    <!-- HIGHLIGHTS -->
+    <div class="highlights-section">
+      <p class="slabel">Highlights · 亮点</p>
+      <div class="pills-row" id="pills-${place.id}">
+        ${place.highlights.map(h => buildPillHTML(h, place.id)).join('')}
+        <button class="add-pill-btn" onclick="openPillModal('${place.id}')">＋ Add tag</button>
+      </div>
+    </div>
+  </div>`;
+  return wrap;
+}
+
+function cycleStatusFull(placeId) {
+  const place = state.places.find(p => p.id === placeId);
+  if (!place) return;
+  place.status = place.status === 'done' ? 'planned' : 'done';
+  const sm = STATUS_MAP[place.status];
+  const badge = document.querySelector('#pf-'+placeId+' .status-badge');
+  if (badge) { badge.textContent = sm.label.split(' · ')[0]; badge.className = 'status-badge ' + sm.cls; }
+  const cbadge = document.querySelector('#pc-'+placeId+' .status-badge');
+  if (cbadge) { cbadge.textContent = sm.label.split(' · ')[0]; cbadge.className = 'status-badge ' + sm.cls; }
+  const marker = _markersMain[placeId]; if (marker) marker.setIcon(makeMarkerIcon(place.status));
+  const ms = _markersSub[placeId];     if (ms)     ms.setIcon(makeMarkerIcon(place.status));
+  autoSave();
+}
+
+function buildMasonryPhotoHTML(ph, placeId) {
+  const src = ph.imgId ? imgSrc(ph.imgId) : '';
+  return `<div class="masonry-photo" id="mp-${ph.id}" onclick="openLightbox('${placeId}','${ph.id}')">
+    ${src ? `<img src="${escHtml(src)}" data-imgid="${escHtml(ph.imgId)}" alt="">` : ''}
+    <div class="photo-overlay">
+      <span class="photo-overlay-caption">${escHtml(ph.caption||'')}</span>
+    </div>
+  </div>`;
+}
+
+function buildPillHTML(h, placeId) {
+  return `<div class="pill" id="pill-${h.id}">
+    <span class="pill-dot" style="background:${h.color}"></span>
+    <span contenteditable="true">${escHtml(h.text)}</span>
+    <button class="pill-del" onclick="deletePill('${placeId}','${h.id}')">✕</button>
+  </div>`;
+}
+
+// ═══════════════════════════════════════════════
+//  MASONRY — portrait/landscape detection
+// ═══════════════════════════════════════════════
+function applyMasonryClass(imgEl) {
+  const check = () => {
+    if (!imgEl.naturalWidth) return;
+    const ratio = imgEl.naturalHeight / imgEl.naturalWidth;
+    const wrap = imgEl.closest('.masonry-photo');
+    if (!wrap) return;
+    if (ratio > 1.1) {
+      wrap.classList.add('portrait');
+    } else {
+      wrap.classList.remove('portrait');
+    }
+  };
+  if (imgEl.complete && imgEl.naturalWidth > 0) { check(); }
+  else { imgEl.addEventListener('load', check, { once: true }); }
+}
+
+function watchMasonryContainers(root) {
+  const obs = new MutationObserver(mutations => {
+    mutations.forEach(m => m.addedNodes.forEach(n => {
+      if (n.tagName === 'IMG') applyMasonryClass(n);
+      if (n.querySelectorAll) n.querySelectorAll('img').forEach(applyMasonryClass);
+    }));
+  });
+  obs.observe(root, { childList: true, subtree: true });
+}
+
+// ═══════════════════════════════════════════════
+//  LIGHTBOX
+// ═══════════════════════════════════════════════
+function openLightbox(placeId, photoId) {
+  const place = state.places.find(p => p.id === placeId);
+  const photo = place?.photos.find(ph => ph.id === photoId);
+  if (!photo) return;
+  _lightboxCtx = { placeId, photoId };
+  const src = photo.imgId ? (imgSrc(photo.imgId) || cacheGet(photo.imgId)) : '';
+  const lb = document.getElementById('lightbox');
+  document.getElementById('lightbox-img').src = src || '';
+  document.getElementById('lightbox-caption').value = photo.caption || '';
+  document.getElementById('lightbox-del-btn').onclick = () => {
+    closeLightbox();
+    deletePhoto(placeId, photoId);
+  };
+  lb.classList.add('open');
+}
+function closeLightbox() {
+  const lb = document.getElementById('lightbox');
+  lb.classList.remove('open');
+  // Flush caption back to state
+  if (_lightboxCtx) {
+    const { placeId, photoId } = _lightboxCtx;
+    const place = state.places.find(p => p.id === placeId);
+    const photo = place?.photos.find(ph => ph.id === photoId);
+    if (photo) {
+      photo.caption = document.getElementById('lightbox-caption').value;
+      // Update overlay caption in DOM
+      const capEl = document.querySelector(`#mp-${photoId} .photo-overlay-caption`);
+      if (capEl) capEl.textContent = photo.caption;
+    }
+    _lightboxCtx = null;
+    autoSave();
+  }
+}
+document.getElementById('lightbox').addEventListener('click', function(e) {
+  if (e.target === this) closeLightbox();
+});
+
+// ═══════════════════════════════════════════════
+//  PLACE CRUD
+// ═══════════════════════════════════════════════
+function openPlaceModal() {
+  _subFilter._prefillCountry = null;
+  _subFilter._prefillYear = null;
+  document.getElementById('m-name').value = '';
+  document.getElementById('m-country').value = '';
+  document.getElementById('m-lat').value = '';
+  document.getElementById('m-lng').value = '';
+  document.getElementById('m-year').value = '';
+  document.getElementById('m-status').value = 'done';
+  document.getElementById('placeModal').classList.add('open');
+}
+
+function openPlaceModalInContext() {
+  openPlaceModal();
+  if (_subFilter.type === 'country') {
+    document.getElementById('m-country').value = _subFilter.value;
+  } else if (_subFilter.type === 'year') {
+    document.getElementById('m-year').value = _subFilter.value;
+  }
+}
+
+function closePlaceModal() { document.getElementById('placeModal').classList.remove('open'); }
+
+function createPlace() {
+  const name    = document.getElementById('m-name').value.trim()    || 'New Place';
+  const country = document.getElementById('m-country').value.trim() || '';
+  const lat     = parseFloat(document.getElementById('m-lat').value)  || null;
+  const lng     = parseFloat(document.getElementById('m-lng').value)  || null;
+  const year    = parseInt(document.getElementById('m-year').value)   || null;
+  const status  = document.getElementById('m-status').value;
+
+  const place = {
+    id: uid(), name, country, lat, lng, year, status,
+    heroImgId: '', notes: '', photos: [], highlights: []
+  };
+  state.places.push(place);
+  closePlaceModal();
+  autoSave();
+  buildSlicers();
+  renderMainPlaces();
+  updateMainMapPins();
+  showToast('✓ Place added');
+
+  // Navigate to country sub-page if country provided
+  if (country) {
+    location.hash = '#/country/' + encodeURIComponent(country);
+  }
+}
+
+function deletePlace(placeId) {
+  if (!confirm('Delete this place?')) return;
+  const place = state.places.find(p => p.id === placeId);
+  if (place) {
+    if (place.heroImgId) { delete _pendingUploads[place.heroImgId]; _pendingDeletes.add(place.heroImgId); cacheDel(place.heroImgId); }
+    place.photos.forEach(ph => {
+      if (ph.imgId) { delete _pendingUploads[ph.imgId]; _pendingDeletes.add(ph.imgId); cacheDel(ph.imgId); }
+    });
+  }
+  state.places = state.places.filter(p => p.id !== placeId);
+  document.getElementById('pc-' + placeId)?.remove();
+  document.getElementById('pf-' + placeId)?.remove();
+  // Remove map markers
+  if (_markersMain[placeId]) { _mapMain?.removeLayer(_markersMain[placeId]); delete _markersMain[placeId]; }
+  if (_markersSub[placeId])  { _mapSub?.removeLayer(_markersSub[placeId]);  delete _markersSub[placeId];  }
+  buildSlicers();
+  autoSave();
+  showToast('Deleted');
+}
+
+// ═══════════════════════════════════════════════
+//  HERO IMAGE
+// ═══════════════════════════════════════════════
+let _heroUploadPlaceId = null;
+
+function triggerHeroUpload(placeId) {
+  _heroUploadPlaceId = placeId;
+  const fi = document.getElementById('heroFileInput');
+  fi.value = ''; fi.click();
+}
+
+function clearHero(e, placeId) {
+  e.stopPropagation();
+  const place = state.places.find(p => p.id === placeId);
+  if (!place) return;
+  if (place.heroImgId) {
+    delete _pendingUploads[place.heroImgId];
+    _pendingDeletes.add(place.heroImgId);
+    cacheDel(place.heroImgId);
+    place.heroImgId = '';
+  }
+  const area = document.getElementById('hero-' + placeId);
+  if (area) {
+    area.classList.add('empty');
+    area.querySelector('img')?.remove();
+    area.querySelector('.hero-del-btn')?.remove();
+    const ut = area.querySelector('.up-text'); if (ut) ut.textContent = 'Click to upload hero photo';
+  }
+  autoSave();
+  showToast('Hero photo removed');
+}
+
+document.getElementById('heroFileInput').addEventListener('change', function() {
+  if (!this.files[0] || !_heroUploadPlaceId) return;
+  const placeId = _heroUploadPlaceId;
+  _heroUploadPlaceId = null;
+  const file = this.files[0];
+  const reader = new FileReader();
+  reader.onload = function(e) {
+    const dataUrl = e.target.result;
+    const place = state.places.find(p => p.id === placeId);
+    if (!place) return;
+    if (!place.heroImgId) place.heroImgId = uid();
+    _pendingUploads[place.heroImgId] = file;
+    cacheSet(place.heroImgId, dataUrl);
+    const area = document.getElementById('hero-' + placeId);
+    if (area) {
+      area.classList.remove('empty');
+      area.querySelector('img')?.remove();
+      area.querySelector('.hero-del-btn')?.remove();
+      const img = document.createElement('img');
+      img.src = dataUrl; img.alt = '';
+      area.insertBefore(img, area.firstChild);
+      let delBtn = document.createElement('button');
+      delBtn.className = 'hero-del-btn';
+      delBtn.textContent = '✕';
+      delBtn.onclick = (ev) => clearHero(ev, placeId);
+      area.appendChild(delBtn);
+      const ut = area.querySelector('.up-text'); if (ut) ut.textContent = 'Click to replace hero photo';
+    }
+    // Update compact card thumbnail
+    const thumb = document.querySelector('#pc-'+placeId+' .pcc-thumb');
+    if (thumb) thumb.innerHTML = `<img src="${dataUrl}" alt="">`;
+    // Update map popup
+    if (_markersMain[placeId]) {
+      _markersMain[placeId].getPopup().setContent(buildPopupHtml(place, dataUrl));
+    }
+    autoSave();
+    showToast('✓ Hero photo selected');
+  };
+  reader.readAsDataURL(file);
+});
+
+function buildPopupHtml(place, heroSrc) {
+  const imgHtml = heroSrc ? `<img src="${heroSrc}" style="width:100%;height:75px;object-fit:cover;border-radius:4px;margin-bottom:6px;display:block;">` : '';
+  return `<div style="font-family:'Jost',sans-serif;min-width:140px;">${imgHtml}<div class="map-popup-name">${escHtml(place.name)}</div><div class="map-popup-sub">${escHtml(place.country)}${place.year?' · '+place.year:''}</div></div>`;
+}
+
+// ═══════════════════════════════════════════════
+//  GALLERY PHOTOS
+// ═══════════════════════════════════════════════
+let _photoUploadCtx = null;
+
+function addPhoto(placeId) {
+  const place = state.places.find(p => p.id === placeId);
+  if (!place) return;
+  const ph = { id: uid(), imgId: '', caption: '' };
+  place.photos.push(ph);
+  // Insert before the add button
+  const grid = document.getElementById('masonry-' + placeId);
+  const addBtn = grid.querySelector('.add-photo-tile');
+  const div = document.createElement('div');
+  div.innerHTML = buildMasonryPhotoHTML(ph, placeId);
+  const node = div.firstChild;
+  grid.insertBefore(node, addBtn);
+  // Trigger file pick
+  _photoUploadCtx = { placeId, photoId: ph.id };
+  const fi = document.getElementById('photoFileInput');
+  fi.value = ''; fi.click();
+  autoSave();
+}
+
+document.getElementById('photoFileInput').addEventListener('change', function() {
+  if (!this.files[0] || !_photoUploadCtx) return;
+  const { placeId, photoId } = _photoUploadCtx;
+  _photoUploadCtx = null;
+  const file = this.files[0];
+  const reader = new FileReader();
+  reader.onload = function(e) {
+    const dataUrl = e.target.result;
+    const place = state.places.find(p => p.id === placeId);
+    const photo = place?.photos.find(ph => ph.id === photoId);
+    if (!photo) return;
+    if (!photo.imgId) photo.imgId = uid();
+    _pendingUploads[photo.imgId] = file;
+    cacheSet(photo.imgId, dataUrl);
+    const tile = document.getElementById('mp-' + photoId);
+    if (tile) {
+      // Add image
+      let img = tile.querySelector('img');
+      if (!img) { img = document.createElement('img'); tile.insertBefore(img, tile.firstChild); }
+      img.src = dataUrl; img.alt = ''; img.dataset.imgid = photo.imgId;
+      applyMasonryClass(img);
+    }
+    autoSave();
+    showToast('✓ Photo added — click to add caption');
+  };
+  reader.readAsDataURL(file);
+});
+
+function deletePhoto(placeId, photoId) {
+  const place = state.places.find(p => p.id === placeId);
+  if (place) {
+    const photo = place.photos.find(ph => ph.id === photoId);
+    if (photo?.imgId) {
+      delete _pendingUploads[photo.imgId];
+      _pendingDeletes.add(photo.imgId);
+      cacheDel(photo.imgId);
+    }
+    place.photos = place.photos.filter(ph => ph.id !== photoId);
+  }
+  document.getElementById('mp-' + photoId)?.remove();
+  autoSave();
+}
+
+// ═══════════════════════════════════════════════
+//  PILLS / HIGHLIGHTS
+// ═══════════════════════════════════════════════
+function openPillModal(placeId) {
+  _activePlaceId = placeId;
+  _activePillColor = PILL_COLORS[0];
+  document.getElementById('p-text').value = '';
+  const sw = document.getElementById('p-swatches');
+  sw.innerHTML = PILL_COLORS.map((c,i) =>
+    `<div class="swatch${i===0?' active':''}" style="background:${c}" data-color="${c}" onclick="selectSwatchColor(this,'${c}')"></div>`
+  ).join('');
+  document.getElementById('pillModal').classList.add('open');
+}
+function closePillModal() { document.getElementById('pillModal').classList.remove('open'); }
+function selectSwatchColor(el, color) {
+  _activePillColor = color;
+  document.querySelectorAll('#p-swatches .swatch').forEach(s => s.classList.remove('active'));
+  el.classList.add('active');
+}
+function confirmAddPill() {
+  const place = state.places.find(p => p.id === _activePlaceId);
+  if (!place) return;
+  const text = document.getElementById('p-text').value.trim();
+  if (!text) return;
+  const h = { id: uid(), text, color: _activePillColor };
+  place.highlights.push(h);
+  const row = document.getElementById('pills-' + _activePlaceId);
+  const addBtn = row.querySelector('.add-pill-btn');
+  addBtn.insertAdjacentHTML('beforebegin', buildPillHTML(h, _activePlaceId));
+  closePillModal();
+  autoSave();
+}
+function deletePill(placeId, pillId) {
+  const place = state.places.find(p => p.id === placeId);
+  if (place) place.highlights = place.highlights.filter(h => h.id !== pillId);
+  document.getElementById('pill-' + pillId)?.remove();
+  autoSave();
+}
+
+// ═══════════════════════════════════════════════
+//  AUTO-SAVE
+// ═══════════════════════════════════════════════
+let _autoSaveTimer = null;
+function autoSave() {
+  clearTimeout(_autoSaveTimer);
+  _autoSaveTimer = setTimeout(() => saveAll(), 1500);
+}
+document.addEventListener('input', e => { if (e.target.hasAttribute('contenteditable')) autoSave(); });
+document.addEventListener('blur',  e => { if (e.target.hasAttribute('contenteditable')) saveAll(); }, true);
+
+// ═══════════════════════════════════════════════
+//  CLOSE MODALS ON OVERLAY CLICK
+// ═══════════════════════════════════════════════
+['placeModal','pillModal','cloudModal'].forEach(id => {
+  document.getElementById(id).addEventListener('click', function(e) {
+    if (e.target === this) this.classList.remove('open');
+  });
+});
+
+// ═══════════════════════════════════════════════
+//  UTILS
+// ═══════════════════════════════════════════════
+function uid() { return Math.random().toString(36).slice(2,10); }
+function escHtml(s) {
+  return String(s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+}
+function showToast(msg) {
+  const t = document.getElementById('toast');
+  t.textContent = msg; t.classList.add('show');
+  clearTimeout(t._timer);
+  t._timer = setTimeout(() => t.classList.remove('show'), 2400);
+}
+
+// ═══════════════════════════════════════════════
+//  INIT
+// ═══════════════════════════════════════════════
+window.addEventListener('hashchange', router);
+
+(async function() {
+  await loadAll();
+  render();
+  router();
+})();
+</script>
+</body>
+</html>
